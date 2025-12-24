@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tra cứu lịch Âm ↔ Dương</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --shadow: 0 10px 30px rgba(0,0,0,.08);
+      --radius: 14px;
+    }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap { max-width: 820px; margin: 0 auto; padding: 18px; }
+    .header {
+      display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap;
+      margin: 6px 0 14px;
+    }
+    h1 { font-size: 20px; margin: 0; }
+    .status { font-size: 13px; color: var(--muted); }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 14px;
+      margin: 12px 0;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .tabbtn {
+      border: 1px solid var(--border);
+      background: #fff;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .tabbtn.active {
+      outline: 2px solid rgba(0,0,0,.08);
+      background: #f3f4f6;
+    }
+
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    @media (max-width: 640px) { .grid3 { grid-template-columns: 1fr; } }
+
+    label { display:block; font-size: 13px; color: var(--muted); margin: 10px 0 6px; }
+    input, button {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      font-size: 15px;
+      background: #fff;
+    }
+    button {
+      margin-top: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .row {
+      display:flex; align-items:center; gap:10px; margin-top: 10px;
+      color: var(--muted); font-size: 14px;
+    }
+    .row input { width: auto; }
+    .result {
+      margin-top: 12px;
+      padding: 12px;
+      border: 1px dashed #cbd5e1;
+      border-radius: 12px;
+      background: #fbfdff;
+      min-height: 44px;
+      line-height: 1.55;
+      font-size: 15px;
+      white-space: normal;
+    }
+    .muted { color: var(--muted); }
+    .small { font-size: 13px; }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="header">
+      <h1>Tra cứu lịch Âm ↔ Dương</h1>
+      <div class="status" id="status">Chưa tải dữ liệu</div>
+    </div>
+
+    <div class="card">
+      <div class="tabs">
+        <button class="tabbtn active" id="tab-am" onclick="showTab('am')">Âm → Dương</button>
+        <button class="tabbtn" id="tab-duong" onclick="showTab('duong')">Dương → Âm</button>
+      </div>
+
+      <!-- TAB: Âm -> Dương -->
+      <div id="panel-am">
+        <div class="grid3">
+          <div>
+            <label>Ngày âm</label>
+            <input id="am_day" type="number" placeholder="VD: 5" min="1" max="30">
+          </div>
+          <div>
+            <label>Tháng âm</label>
+            <input id="am_month" type="number" placeholder="VD: 11" min="1" max="12">
+          </div>
+          <div>
+            <label>Năm âm</label>
+            <input id="am_year" type="number" placeholder="VD: 2025">
+          </div>
+        </div>
+
+        <div class="row">
+          <input id="am_leap" type="checkbox">
+          <span>Tháng nhuận</span>
+        </div>
+
+        <button onclick="traAm()">Tra cứu (Âm → Dương)</button>
+      </div>
+
+      <!-- TAB: Dương -> Âm -->
+      <div id="panel-duong" style="display:none;">
+        <label>Ngày dương</label>
+        <input id="duong_date" type="date">
+        <button onclick="traDuong()">Tra cứu (Dương → Âm)</button>
+        <div class="muted small" style="margin-top:8px;">
+          Mẹo: chọn ngày bằng lịch để tránh sai định dạng.
+        </div>
+      </div>
+
+      <div class="result" id="kq">—</div>
+      <div class="muted small" id="debug"></div>
+    </div>
+
+    <div class="muted small">
+      Ghi chú: dữ liệu được tải từ Google Sheets (TSV) nên cần mạng Internet.
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script>
+    // ✅ THAY LINK Ở ĐÂY
+    const URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSe0fnMjShrXimpfhzOmBFZH4LitMHsbFZvSNA1IUU-FT2vBXvBV6i4wxnIUC3qUVJSuhWHmeXJ3Voc/pub?output=tsv";
+
+    const statusEl = document.getElementById("status");
+    const kq = document.getElementById("kq");
+    const debugEl = document.getElementById("debug");
+
+    let byAmKey = {};   // am_key -> row
+    let byDuong = {};   // YYYY-MM-DD -> row
+
+    function showTab(tab) {
+      document.getElementById("panel-am").style.display = tab === "am" ? "block" : "none";
+      document.getElementById("panel-duong").style.display = tab === "duong" ? "block" : "none";
+      document.getElementById("tab-am").classList.toggle("active", tab === "am");
+      document.getElementById("tab-duong").classList.toggle("active", tab === "duong");
+      kq.innerHTML = "—";
+      debugEl.innerHTML = "";
+    }
+
+    statusEl.innerText = "⏳ Đang tải dữ liệu...";
+    kq.innerHTML = "⏳ Đang tải dữ liệu...";
+
+    Papa.parse(URL, {
+      download: true,
+      delimiter: "\t",
+      header: true,
+      skipEmptyLines: true,
+      complete: (results) => {
+        if (!results.data || results.data.length === 0) {
+          statusEl.innerText = "❌ Data rỗng. Kiểm tra publish/permission.";
+          kq.innerHTML = "❌ Không tải được dữ liệu (data rỗng).";
+          return;
+        }
+
+        const rows = results.data.map(r => {
+          const fixed = {};
+          Object.keys(r).forEach(k => fixed[k.replace(/\ufeff/g,"")] = (r[k] ?? "").toString().trim());
+          return fixed;
+        });
+
+        rows.forEach(r => {
+          const amKey = (r.am_key || "").trim();
+          if (amKey) byAmKey[amKey] = r;
+
+          const d = (r.duong || "").trim().slice(0, 10); // YYYY-MM-DD
+          if (d) byDuong[d] = r;
+        });
+
+        statusEl.innerText = `✅ Đã tải ${Object.keys(byAmKey).length.toLocaleString()} dòng`;
+        kq.innerHTML = "✅ Sẵn sàng. Chọn tab để tra cứu.";
+      },
+      error: (err) => {
+        statusEl.innerText = "❌ Lỗi tải dữ liệu";
+        kq.innerHTML = "❌ Lỗi tải dữ liệu. Mở Console để xem chi tiết.";
+        console.error(err);
+      }
+    });
+
+    function renderRow(r) {
+      const amText = `${r.am_day}/${r.am_month}/${r.am_year}${r.am_leap === "1" ? " (N)" : ""}`;
+      return `
+        <b>Ngày âm:</b> ${amText}<br>
+        <b>Ngày dương:</b> ${r.duong}<br>
+        <b>Can Chi năm:</b> ${r.nam_can} ${r.nam_chi}<br>
+        <b>Can Chi tháng:</b> ${r.thang_can} ${r.thang_chi}<br>
+        <b>Can Chi ngày:</b> ${r.ngay_can} ${r.ngay_chi}<br>
+        <b>Giải Thần ngày:</b> ${r.giaithan_can} ${r.giaithan_chi}
+      `;
+    }
+
+    function traAm() {
+      if (Object.keys(byAmKey).length === 0) {
+        kq.innerHTML = "⚠️ Dữ liệu chưa tải xong hoặc bị lỗi tải.";
+        return;
+      }
+
+      const d = String(document.getElementById("am_day").value).padStart(2, "0");
+      const m = String(document.getElementById("am_month").value).padStart(2, "0");
+      const y = String(document.getElementById("am_year").value);
+      const leap = document.getElementById("am_leap").checked ? 1 : 0;
+
+      const key = `${d}-${m}-${y}-${leap}`;
+      const r = byAmKey[key];
+
+      debugEl.innerHTML = `Key âm: <span class="muted">${key}</span>`;
+
+      if (!r) {
+        kq.innerHTML = "❌ Không tìm thấy ngày âm này.";
+        return;
+      }
+      kq.innerHTML = renderRow(r);
+    }
+
+    function traDuong() {
+      if (Object.keys(byAmKey).length === 0) {
+        kq.innerHTML = "⚠️ Dữ liệu chưa tải xong hoặc bị lỗi tải.";
+        return;
+      }
+
+      const d = document.getElementById("duong_date").value; // YYYY-MM-DD
+      debugEl.innerHTML = `Key dương: <span class="muted">${d}</span>`;
+
+      if (!d) {
+        kq.innerHTML = "⚠️ Hãy chọn ngày dương.";
+        return;
+      }
+
+      const r = byDuong[d];
+      if (!r) {
+        kq.innerHTML = "❌ Không tìm thấy ngày dương này.";
+        return;
+      }
+      kq.innerHTML = renderRow(r);
+    }
+  </script>
+</body>
+</html>
