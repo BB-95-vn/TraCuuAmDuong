@@ -133,9 +133,23 @@
 
       <!-- TAB: Dương -> Âm -->
       <div id="panel-duong" style="display:none;">
-        <label>Ngày dương</label>
-        <input id="duong_date" type="date">
-        <button onclick="traDuong()">Tra cứu (Dương → Âm)</button>
+       <div class="grid3">
+  <div>
+    <label>Ngày dương</label>
+    <input id="d_day" type="number" placeholder="VD: 24" min="1" max="31">
+  </div>
+  <div>
+    <label>Tháng dương</label>
+    <input id="d_month" type="number" placeholder="VD: 12" min="1" max="12">
+  </div>
+  <div>
+    <label>Năm dương</label>
+    <input id="d_year" type="number" placeholder="VD: 2025">
+  </div>
+</div>
+
+<button onclick="traDuong()">Tra cứu (Dương → Âm)</button>
+
         <div class="muted small" style="margin-top:8px;">
           Mẹo: chọn ngày bằng lịch để tránh sai định dạng.
         </div>
@@ -245,27 +259,34 @@
       kq.innerHTML = renderRow(r);
     }
 
-    function traDuong() {
-      if (Object.keys(byAmKey).length === 0) {
-        kq.innerHTML = "⚠️ Dữ liệu chưa tải xong hoặc bị lỗi tải.";
-        return;
-      }
+  function traDuong() {
+  if (Object.keys(byAmKey).length === 0) {
+    kq.innerHTML = "⚠️ Dữ liệu chưa tải xong hoặc bị lỗi tải.";
+    return;
+  }
 
-      const d = document.getElementById("duong_date").value; // YYYY-MM-DD
-      debugEl.innerHTML = `Key dương: <span class="muted">${d}</span>`;
+  const dd = String(document.getElementById("d_day").value).padStart(2, "0");
+  const mm = String(document.getElementById("d_month").value).padStart(2, "0");
+  const yy = String(document.getElementById("d_year").value);
 
-      if (!d) {
-        kq.innerHTML = "⚠️ Hãy chọn ngày dương.";
-        return;
-      }
+  if (!yy || !mm || !dd) {
+    kq.innerHTML = "⚠️ Hãy nhập đủ ngày / tháng / năm dương.";
+    return;
+  }
 
-      const r = byDuong[d];
-      if (!r) {
-        kq.innerHTML = "❌ Không tìm thấy ngày dương này.";
-        return;
-      }
-      kq.innerHTML = renderRow(r);
+  const key = `${yy}-${mm}-${dd}`; // YYYY-MM-DD
+  const r = byDuong[key];
+
+  debugEl.innerHTML = `Key dương: <span class="muted">${key}</span>`;
+
+  if (!r) {
+    kq.innerHTML = `❌ Không tìm thấy ngày dương này (${key})`;
+    return;
+  }
+
+  kq.innerHTML = renderRow(r);
     }
   </script>
 </body>
 </html>
+
